@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>푸쉬업으로 시윤이 키우기</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #111;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #game {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      background: url("./IMG_3996_Original.jpeg") center / cover no-repeat #1a1d24;
+      isolation: isolate;
+    }
+    #game::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background: rgba(0, 0, 0, 0.28);
+      pointer-events: none;
+    }
+    .hud {
+      position: relative;
+      z-index: 4;
+      padding: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .panel {
+      background: rgba(15, 17, 23, 0.82);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px;
+      padding: 12px 14px;
+      max-width: 60vw;
+    }
+    .game-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #9be7ff;
+      margin-bottom: 4px;
+      word-break: keep-all;
+    }
+    .count {
+      font-size: 1.9rem;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+    .rank {
+      font-size: 0.9rem;
+      color: #ffd166;
+      margin-top: 4px;
+      font-weight: 700;
+      word-break: keep-all;
+    }
+    .status {
+      font-size: 0.75rem;
+      color: #cbd5e1;
+      margin-top: 6px;
+      line-height: 1.3;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    button, label.btn {
+      background: rgba(20, 24, 32, 0.84);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover, label.btn:hover { background: rgba(255, 255, 255, 0.22); }
+    input[type="file"] { display: none; }
+
+    .stage-wrap {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: calc(100% - 135px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 14px 24px;
+      pointer-events: none;
+    }
+    .stage {
+      position: relative;
+      width: min(94vw, 460px);
+      max-height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      isolation: isolate;
+    }
+    video {
+      width: 100%;
+      max-height: 100%;
+      height: auto;
+      display: block;
+      object-fit: contain;
+      background: transparent;
+      mix-blend-mode: screen;
+      transform-origin: center center;
+      will-change: transform;
+    }
+    .stage.fallback video {
+      mix-blend-mode: normal;
+      border-radius: 16px;
+      background: rgba(0, 0, 0, 0.72);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    }
+    .fallback-msg {
+      display: none;
+      position: absolute;
+      inset: auto 12px 12px;
+      background: rgba(0, 0, 0, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.78rem;
+      color: #fde68a;
+      text-align: center;
+    }
+    .stage.error .fallback-msg { display: block; }
+
+    .floating {
+      position: fixed;
+      z-index: 6;
+      font-size: 1.5rem;
+      font-weight: 900;
+      color: #ffe66d;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+      pointer-events: none;
+      animation: rise 0.65s ease-out forwards;
+    }
+    @keyframes rise {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.92); }
+      100% { opacity: 0; transform: translate(-50%, -68px) scale(1.22); }
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      place-items: center;
+      background: rgba(0, 0, 0, 0.75);
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal {
+      width: min(92vw, 420px);
+      background: #181b22;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 18px;
+      padding: 24px;
+      text-align: center;
+    }
+    .modal p { line-height: 1.6; margin: 12px 0 20px; }
+  </style>
+</head>
+<body>
+  <div id="game">
+    <div class="hud">
+      <div class="panel">
+        <div class="game-title">푸쉬업으로 시윤이 키우기</div>
+        <div class="count"><span id="count">0</span>회</div>
+        <div class="rank" id="rank">등급: ㅈㄴ평범시윤이</div>
+        <div class="status" id="status">화면이나 캐릭터를 터치하세요</div>
+      </div>
+      <div class="controls" onclick="event.stopPropagation()">
+        <label class="btn">영상 교체<input id="videoInput" type="file" accept="video/*" /></label>
+        <label class="btn">배경 교체<input id="bgInput" type="file" accept="image/*" /></label>
+        <button id="blendBtn" type="button">합성 모드</button>
+        <button id="resetBtn" type="button">초기화</button>
+      </div>
+    </div>
+
+    <div class="stage-wrap">
+      <div class="stage" id="stage">
+        <video
+          id="pushupVideo"
+          src="./copy_02657184-0739-4F2B-A9E6-ACB87956176E.mov"
+          muted
+          playsinline
+          webkit-playsinline
+          loop
+          preload="auto"
+        ></video>
+        <div class="fallback-msg" id="fallbackMsg">
+          영상을 불러오지 못했습니다. 상단 [영상 교체]로 파일을 선택해 주세요.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="clearModal" onclick="event.stopPropagation()">
+    <div class="modal">
+      <h2>푸쉬업으로 시윤이 키우기 CLEAR!</h2>
+      <p>게임을 클리어하셨습니다 진혁에게 문자나 디엠을 주시면 시윤이의 전화번호를 알려줍니다</p>
+      <button id="closeModal" type="button">닫기</button>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "siyoon_pushup_count_v1";
+    const SLOW_RATE = 0.35;
+    const RANKS = [
+      { min: 0, label: "ㅈㄴ평범시윤이" },
+      { min: 100, label: "푸쉬업보이시윤이" },
+      { min: 500, label: "몸짱시윤이" },
+      { min: 1000, label: "성호중1짱시윤이" },
+      { min: 10000, label: "초울트라몸짱지구최강슈퍼짱짱히어로시윤이" }
+    ];
+
+    const game = document.getElementById("game");
+    const stage = document.getElementById("stage");
+    const video = document.getElementById("pushupVideo");
+    const countEl = document.getElementById("count");
+    const rankEl = document.getElementById("rank");
+    const statusEl = document.getElementById("status");
+    const clearModal = document.getElementById("clearModal");
+
+    let count = Number(localStorage.getItem(STORAGE_KEY) || "0");
+    let clearedShown = count >= 10000;
+    let lastTouchTime = 0;
+    let pumpBoost = 0;
+    let blendMode = "screen"; // "screen" | "normal"
+
+    function applySlowRate() {
+      try {
+        video.defaultPlaybackRate = SLOW_RATE;
+        video.playbackRate = SLOW_RATE;
+      } catch (_) {}
+    }
+
+    function setBlendMode(mode) {
+      blendMode = mode;
+      if (mode === "screen") {
+        video.style.mixBlendMode = "screen";
+        stage.classList.remove("fallback");
+        statusEl.textContent = "배경 합성: 검정 제거(screen)";
+      } else {
+        video.style.mixBlendMode = "normal";
+        stage.classList.add("fallback");
+        statusEl.textContent = "배경 합성: 기본 박스(normal)";
+      }
+    }
+
+    function getRank(n) {
+      let current = RANKS[0].label;
+      for (const r of RANKS) {
+        if (n >= r.min) current = r.label;
+      }
+      return current;
+    }
+
+    function render() {
+      countEl.textContent = count.toLocaleString("ko-KR");
+      rankEl.textContent = `등급: ${getRank(count)}`;
+      localStorage.setItem(STORAGE_KEY, String(count));
+      if (count >= 10000 && !clearedShown) {
+        clearedShown = true;
+        clearModal.classList.add("open");
+      }
+    }
+
+    function spawnFloating(x, y) {
+      const el = document.createElement("div");
+      el.className = "floating";
+      el.textContent = "+1";
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 650);
+    }
+
+    function kickVideo() {
+      applySlowRate();
+      const p = video.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          // 일부 기기에서 0.35x 재생이 막히면 1.0x로 재시도
+          video.playbackRate = 1.0;
+          video.play().catch(() => {});
+        });
+      }
+    }
+
+    function doPushup(clientX, clientY) {
+      count += 1;
+      pumpBoost = 1;
+      kickVideo();
+      if (clientX != null && clientY != null) spawnFloating(clientX, clientY);
+      render();
+    }
+
+    function syncPumpWithVideo() {
+      const dur = video.duration;
+      let wave = 0;
+      if (Number.isFinite(dur) && dur > 0) {
+        const phase = (video.currentTime % dur) / dur;
+        wave = Math.max(0, Math.sin(phase * Math.PI * 2));
+      }
+      pumpBoost = Math.max(0, pumpBoost - 0.045);
+      const scale = 1 + wave * 0.035 + pumpBoost * 0.025;
+      const translateY = wave * 7;
+      video.style.transform = `translate3d(0, ${translateY.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`;
+      requestAnimationFrame(syncPumpWithVideo);
+    }
+
+    video.addEventListener("loadedmetadata", () => {
+      stage.classList.remove("error");
+      applySlowRate();
+      if (video.currentTime === 0) {
+        try { video.currentTime = 0.01; } catch (_) {}
+      }
+    });
+    video.addEventListener("canplay", () => stage.classList.remove("error"));
+    video.addEventListener("play", applySlowRate);
+    video.addEventListener("error", () => {
+      stage.classList.add("error");
+      setBlendMode("normal");
+      statusEl.textContent = "영상 오류: 파일명/코덱 확인 필요";
+    });
+
+    // 사파리 핀치/더블탭 줌 방지
+    document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
+    game.addEventListener("dblclick", (e) => e.preventDefault());
+
+    game.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("button, label, .modal")) return;
+      const now = performance.now();
+      if (e.pointerType === "touch" && now - lastTouchTime < 220) {
+        e.preventDefault();
+      }
+      lastTouchTime = now;
+      doPushup(e.clientX, e.clientY);
+    }, { passive: false });
+
+    document.getElementById("blendBtn").addEventListener("click", () => {
+      setBlendMode(blendMode === "screen" ? "normal" : "screen");
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      count = 0;
+      clearedShown = false;
+      render();
+    });
+
+    document.getElementById("closeModal").addEventListener("click", () => {
+      clearModal.classList.remove("open");
+    });
+
+    document.getElementById("videoInput").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      stage.classList.remove("error");
+      video.src = URL.createObjectURL(file);
+      video.load();
+      kickVideo();
+    });
+
+    document.getElementById("bgInput").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      game.style.backgroundImage = `url("${url}")`;
+    });
+
+    setBlendMode("screen");
+    render();
+    requestAnimationFrame(syncPumpWithVideo);
+  </script>
+</body>
+</html>
